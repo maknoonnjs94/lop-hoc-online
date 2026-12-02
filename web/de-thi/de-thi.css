@@ -34,6 +34,51 @@ a.card:hover{border-color:var(--sea);transform:translateY(-1px)}
 .note{font-size:14px;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:8px 12px}
 .src{font-size:13px;color:var(--muted);text-align:center;margin-top:18px}
 
+/* ---------- đóng góp đề thi ---------- */
+.dg-nut{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14.5px;font-weight:700;padding:9px 18px;border-radius:11px;border:0;background:var(--sea);color:#fff;text-decoration:none;cursor:pointer;white-space:nowrap}
+.dg-nut:hover{background:var(--sea-deep)}.dg-nut:disabled{opacity:.6;cursor:wait}
+.dg-nut.phu{background:var(--surface);color:var(--sea);border:1px solid var(--line)}
+.hero .dg-nut{margin-top:14px}
+.dg-moi{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:36px;padding:18px 20px;border-radius:16px;background:var(--ice);border:1px solid var(--line)}
+.dg-moi p{margin:4px 0 0;color:var(--muted);font-size:14.5px;max-width:640px}
+.dg-luoi{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:18px}
+@media (max-width:860px){.dg-luoi{grid-template-columns:1fr}.dg-hd{order:-1}}
+.dg-form,.dg-hd,.dg-xong{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+.dg-form{display:flex;flex-direction:column;gap:14px}
+.dg-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.dg-form label em{color:#c0392b;font-style:normal}
+.dg-form select,.dg-form input:not([type=checkbox]):not([type=file]),.dg-form textarea{font:inherit;font-size:15px;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+.dg-form textarea{min-height:86px;resize:vertical}
+.dg-form select:focus,.dg-form input:focus,.dg-form textarea:focus{outline:2px solid color-mix(in srgb,var(--sea) 35%,transparent);border-color:var(--sea)}
+.dg-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.dg-2{grid-template-columns:1fr}}
+.dg-keo{position:relative;border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;background:var(--paper);transition:border-color .15s,background .15s}
+.dg-keo.tren{border-color:var(--sea);background:var(--ice)}
+.dg-keo input{position:absolute;width:1px;height:1px;opacity:0}
+.dg-keo>label{cursor:pointer;font-weight:400;color:var(--muted);align-items:center;padding:10px}
+.dg-keo>label b{color:var(--sea);font-size:16px}
+.dg-keo>label span{font-size:13px}
+.dg-keo.co>label{padding:4px}
+.dg-xem{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.dg-keo.co .dg-xem{margin-top:10px}
+.dg-o{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.dg-o img{width:100%;height:100%;object-fit:cover}
+.dg-o .so{position:absolute;left:6px;top:6px;min-width:22px;height:22px;border-radius:99px;background:var(--sea);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.dg-o button{position:absolute;top:5px;width:24px;height:24px;border-radius:99px;border:0;background:rgba(10,41,66,.72);color:#fff;font-size:16px;line-height:1;cursor:pointer}
+.dg-o .xo{right:5px}.dg-o .tr{right:33px}
+.dg-dem{font-size:13px;color:var(--muted);margin-top:8px}
+.dg-dem:empty{display:none}
+.dg-form .dg-ok{flex-direction:row;align-items:flex-start;gap:9px;font-weight:400;font-size:13.5px;color:var(--muted)}
+.dg-ok input{margin-top:3px;flex:none}
+.dg-hang{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.dg-tt{font-size:14px;color:var(--sea-deep)}.dg-tt.loi{color:#c0392b}
+.dg-hd h2{font-size:17px;margin:0 0 10px}
+.dg-hd ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:9px;font-size:14.5px}
+.dg-hd .phu{font-size:13px;color:var(--muted);margin:14px 0 0}
+.dg-xong{margin-top:18px;border-color:var(--sea);background:var(--ice)}
+.dg-xong b{font-size:17px}.dg-xong p{margin:6px 0 14px;color:var(--muted)}
+.bay{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
 /* ---------- tờ đề: luôn nền trắng, chữ đen như giấy thi ---------- */
 .paper{background:#fff;color:#000;border-radius:6px;box-shadow:0 1px 3px rgba(10,41,66,.12),0 10px 30px rgba(10,41,66,.08);
   padding:clamp(18px,5vw,56px) clamp(14px,4vw,48px);font:17px/1.5 "Tinos","Times New Roman",Times,serif;overflow-x:auto}

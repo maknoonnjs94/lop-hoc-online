@@ -449,6 +449,7 @@
           </div>
           <div id="saoLuuTt" class="hint" style="margin:0 0 10px" hidden></div>
           <div class="card" id="saoLuuTuDong" style="margin-bottom:14px;padding:14px 16px"></div>
+          <div class="card" id="dongGopDe" style="margin-bottom:14px;padding:14px 16px"></div>
           <div class="dlgrid" id="dungLuong"></div>
           <div class="card" id="khoList"></div>
           <p class="hint" style="margin-top:10px">
@@ -2041,8 +2042,42 @@ var SUPABASE_ANON_KEY = 'sb_publishable_wYan8ql2gDukI261zLrXeA_fUCG9bnP';
       var a = document.createElement('a'); a.href = r.data.signedUrl; a.download = t.dataset.sltai; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 2000);
     }
   });
+  /* ---- Đóng góp đề thi: ảnh người ngoài gửi ở /de-thi/dong-gop (kho riêng tư dong-gop-de-thi) ---- */
+  async function veDongGop() {
+    var box = $('dongGopDe'); if (!box) return;
+    box.innerHTML = '<div class="hint" style="margin:0">Đang đọc đề thi được đóng góp…</div>';
+    var d;
+    try { d = await apiGoi('/api/dong-gop/danh-sach', {}); }
+    catch (e) { box.innerHTML = '<div class="bar" style="margin:0"><b style="font-size:15px">Đề thi được đóng góp</b></div><div class="hint" style="margin:6px 0 0">' + esc(e.message) + '</div>'; return; }
+    var ds = d.ds || [];
+    box.innerHTML = '<div class="bar" style="margin:0 0 8px"><b style="font-size:15px">Đề thi được đóng góp</b><span class="hint" style="margin:0">ảnh gửi ở <a href="/de-thi/dong-gop" target="_blank" rel="noopener">/de-thi/dong-gop</a> · kho riêng tư · link ảnh hết hạn sau 1 giờ</span><span class="grow"></span><button class="btn sm" id="dgReload">↻</button></div>'
+      + (ds.length ? ds.map(function (x) {
+          var dong = [x.mon_ten || x.mon, x.nam_hoc, x.loai].filter(Boolean).map(esc).join(' · ');
+          var ai = [x.ten, x.lien_he].filter(Boolean).map(esc).join(' — ');
+          return '<div style="border-top:1px solid var(--line);padding:10px 0">'
+            + '<div class="bar" style="margin:0 0 6px"><b>' + dong + '</b><span class="hint" style="margin:0">' + esc(x.luc ? new Date(x.luc).toLocaleString('vi-VN') : '') + (ai ? ' · ' + ai : '') + '</span><span class="grow"></span>'
+            + '<button class="btn sm" data-dgxoa="' + esc(x.id) + '" title="Đã xử lý xong — xoá ảnh khỏi kho">Xoá</button></div>'
+            + (x.ghi_chu ? '<div class="hint" style="margin:0 0 6px;white-space:pre-wrap">' + esc(x.ghi_chu) + '</div>' : '')
+            + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (x.link || []).map(function (u, i) {
+                return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener" title="Mở ảnh ' + (i + 1) + '"><img src="' + esc(u) + '" alt="" style="width:84px;height:112px;object-fit:cover;border:1px solid var(--line);border-radius:8px"></a>'
+                  : '<span class="hint" style="margin:0;width:84px;height:112px;display:grid;place-items:center;border:1px dashed var(--line);border-radius:8px">ảnh ' + (i + 1) + ' chưa tải lên</span>';
+              }).join('') + '</div></div>';
+        }).join('') : '<div class="hint" style="margin:0">Chưa có đề nào được gửi.</div>');
+  }
+  $('dongGopDe').addEventListener('click', async function (e) {
+    if (e.target.closest('#dgReload')) { veDongGop(); return; }
+    var x = e.target.closest('[data-dgxoa]');
+    if (x) {
+      if (!confirm('Xoá hẳn bài đóng góp này cùng mọi ảnh của nó? Không khôi phục được.')) return;
+      x.disabled = true;
+      try { await apiGoi('/api/dong-gop/xoa', { id: x.dataset.dgxoa }); toast('Đã xoá.'); }
+      catch (err) { toast('Không xoá được: ' + err.message); }
+      veDongGop();
+    }
+  });
   async function veDungLuong() {
     veSaoLuuTuDong();
+    veDongGop();
     var box = $('dungLuong'); if (!box) return;
     box.innerHTML = '<div class="dlbox"><h4>Dung lượng</h4><div class="phu">Đang đo…</div></div>';
     var o = '';

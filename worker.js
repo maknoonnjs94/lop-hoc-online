@@ -91,6 +91,7 @@ export default {
       try { body = await request.json(); } catch (e) { body = {}; }
       if (url.pathname === '/api/stream/token') return await streamToken(body, request, env);
       if (url.pathname === '/api/dang-ky') return await dangKy(body, request, env);   /* công khai: form trên trang giới thiệu */
+      if (url.pathname === '/api/dong-gop/xin') return await dongGopXin(body, request, env);   /* công khai: trang /de-thi/dong-gop */
       const ai = await nguoiGoi(request, env);
       if (ai.loi) return json({ ok: false, reason: ai.loi, chi_tiet: ai.email ? (ai.email + (ai.vai_tro ? ' — vai trò máy chủ thấy: ' + ai.vai_tro : '')) : undefined }, 401, request);
       if (url.pathname === '/api/tao-tai-khoan') return await taoTaiKhoan(body, ai, env, request);
@@ -102,6 +103,8 @@ export default {
       if (url.pathname === '/api/stream/khoa-lai') return await streamKhoaLai(env, request);
       if (url.pathname === '/api/sao-luu') return json(await saoLuuNgay(env, 'tay'), 200, request);
       if (url.pathname === '/api/sao-luu/danh-sach') return json(await saoLuuDanhSach(env), 200, request);
+      if (url.pathname === '/api/dong-gop/danh-sach') return json(await dongGopDanhSach(env), 200, request);
+      if (url.pathname === '/api/dong-gop/xoa') return json(await dongGopXoa(body, env), 200, request);
       return json({ ok: false, reason: 'khong_co_duong_nay' }, 404, request);
     } catch (e) {
       return json({ ok: false, reason: 'loi_may_chu', chi_tiet: String(e && e.message || e).slice(0, 200) }, 500, request);
@@ -177,6 +180,89 @@ async function saoLuuDanhSach(env) {
   if (!r.ok) return { ok: false, reason: r.status === 404 || r.status === 400 ? 'chua_co_kho' : 'khong_doc_duoc', chi_tiet: locLoi(await r.text()) };
   const ds = await r.json();
   return { ok: true, ban: (Array.isArray(ds) ? ds : []).filter(function (o) { return /^sao-luu-.*\.json$/.test(o.name); }).map(function (o) { return { ten: o.name, luc: o.created_at || o.updated_at, kich_thuoc: (o.metadata && o.metadata.size) || 0 }; }), co_r2: !!env.SAO_LUU };
+}
+
+/* ================= ĐÓNG GÓP ĐỀ THI =================
+   Người ngoài gửi ảnh đề thi ở /de-thi/dong-gop (không cần đăng nhập).
+   1) Trình duyệt gọi POST /api/dong-gop/xin { mon, mon_ten, nam_hoc, loai, ghi_chu, ten, lien_he, so_anh, web }
+      → Worker kiểm tra, ghi <id>/info.json vào kho RIÊNG TƯ 'dong-gop-de-thi' (Supabase Storage, tự tạo lần đầu)
+      và trả về các link tải lên có chữ ký (mỗi ảnh một link, dùng một lần, hết hạn sau 2 giờ).
+   2) Trình duyệt nén ảnh rồi PUT thẳng lên link đó — ảnh không đi qua Worker (đỡ tốn CPU gói free).
+   Giảng viên xem / tải / xoá ở Quản trị → Kho tệp (POST /api/dong-gop/danh-sach, /api/dong-gop/xoa). */
+const KHO_DG = 'dong-gop-de-thi';
+const DONG_GOP_IP = new Map();
+async function khoDongGop(env) {
+  const r = await fetch(SUPABASE_URL + '/storage/v1/bucket', {
+    method: 'POST', headers: adminHeaders(env),
+    body: JSON.stringify({ id: KHO_DG, name: KHO_DG, public: false, file_size_limit: 10 * 1024 * 1024,
+      allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'application/json'] }) });
+  return r.ok || r.status === 409 || /already exists|Duplicate/i.test(await r.text());
+}
+async function dgGhiInfo(env, id, info) {
+  return fetch(SUPABASE_URL + '/storage/v1/object/' + KHO_DG + '/' + id + '/info.json', {
+    method: 'POST', headers: adminHeaders(env, { 'x-upsert': 'true' }), body: JSON.stringify(info) });
+}
+async function dongGopXin(body, request, env) {
+  if (String(body.web || '').trim()) return json({ ok: true, links: [] }, 200, request);   /* máy điền bẫy */
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const now = Date.now(), lan = (DONG_GOP_IP.get(ip) || []).filter(function (t) { return now - t < 3600e3; });
+  if (lan.length >= 6) return json({ ok: false, reason: 'qua_nhieu' }, 429, request);
+  const s = function (v, n) { return String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); };
+  const mon = s(body.mon, 40);
+  if (!/^[a-z0-9-]{2,40}$/.test(mon)) return json({ ok: false, reason: 'thieu_mon' }, 400, request);
+  const soAnh = Math.floor(Number(body.so_anh) || 0);
+  if (soAnh < 1 || soAnh > 15) return json({ ok: false, reason: 'so_anh_sai' }, 400, request);
+  const kieu = /^image\/(png|webp)$/.test(String(body.kieu || '')) ? String(body.kieu) : 'image/jpeg';
+  const duoi = kieu === 'image/png' ? 'png' : (kieu === 'image/webp' ? 'webp' : 'jpg');
+  const d = new Date(now + 7 * 3600e3);   /* giờ Việt Nam, cho tên thư mục dễ đọc */
+  const id = d.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '-' + Math.random().toString(36).slice(2, 8);
+  const anh = [];
+  for (let i = 1; i <= soAnh; i++) anh.push(id + '/' + String(i).padStart(2, '0') + '.' + duoi);
+  const info = { id: id, luc: new Date(now).toISOString(), mon: mon, mon_ten: s(body.mon_ten, 120), nam_hoc: s(body.nam_hoc, 40),
+    loai: s(body.loai, 40), ghi_chu: s(body.ghi_chu, 1000), ten: s(body.ten, 120), lien_he: s(body.lien_he, 160), anh: anh };
+  let w = await dgGhiInfo(env, id, info);
+  if (!w.ok) { await khoDongGop(env); w = await dgGhiInfo(env, id, info); }
+  if (!w.ok) return json({ ok: false, reason: 'khong_ghi_duoc', chi_tiet: locLoi(await w.text()) }, 502, request);
+  const links = [];
+  for (const p of anh) {
+    const r = await fetch(SUPABASE_URL + '/storage/v1/object/upload/sign/' + KHO_DG + '/' + p, { method: 'POST', headers: adminHeaders(env), body: '{}' });
+    const j = r.ok ? await r.json() : null;
+    if (!j || !j.url) return json({ ok: false, reason: 'khong_ky_duoc', chi_tiet: r.ok ? '' : locLoi(await r.text()) }, 502, request);
+    links.push(SUPABASE_URL + '/storage/v1' + j.url);
+  }
+  lan.push(now); DONG_GOP_IP.set(ip, lan);
+  return json({ ok: true, id: id, links: links, kieu: kieu }, 200, request);
+}
+async function dongGopDanhSach(env) {
+  const r = await fetch(SUPABASE_URL + '/storage/v1/object/list/' + KHO_DG, {
+    method: 'POST', headers: adminHeaders(env), body: JSON.stringify({ prefix: '', limit: 40, sortBy: { column: 'name', order: 'desc' } }) });
+  if (!r.ok) return { ok: true, ds: [], chua_co_kho: true };
+  const thu = (await r.json() || []).filter(function (o) { return !o.id && /^\d{8}-\d{6}-/.test(o.name); }).slice(0, 30);
+  const ds = [];
+  for (const t of thu) {
+    const g = await fetch(SUPABASE_URL + '/storage/v1/object/' + KHO_DG + '/' + t.name + '/info.json', { headers: adminHeaders(env) });
+    if (g.ok) { try { ds.push(await g.json()); } catch (e) { /* bỏ qua */ } }
+  }
+  const tatCa = [].concat.apply([], ds.map(function (x) { return x.anh || []; }));
+  const ky = {};
+  if (tatCa.length) {
+    const sg = await fetch(SUPABASE_URL + '/storage/v1/object/sign/' + KHO_DG, {
+      method: 'POST', headers: adminHeaders(env), body: JSON.stringify({ expiresIn: 3600, paths: tatCa }) });
+    const kq = sg.ok ? await sg.json() : [];
+    (Array.isArray(kq) ? kq : []).forEach(function (k) { if (k.signedURL && !k.error) ky[k.path] = SUPABASE_URL + '/storage/v1' + k.signedURL; });
+  }
+  ds.forEach(function (x) { x.link = (x.anh || []).map(function (p) { return ky[p] || null; }); });
+  return { ok: true, ds: ds };
+}
+async function dongGopXoa(body, env) {
+  const id = String(body.id || '');
+  if (!/^\d{8}-\d{6}-[a-z0-9]{1,8}$/.test(id)) return { ok: false, reason: 'thieu_id' };
+  const l = await fetch(SUPABASE_URL + '/storage/v1/object/list/' + KHO_DG, {
+    method: 'POST', headers: adminHeaders(env), body: JSON.stringify({ prefix: id + '/', limit: 100 }) });
+  const ten = l.ok ? (await l.json() || []).map(function (o) { return id + '/' + o.name; }) : [];
+  if (ten.indexOf(id + '/info.json') < 0) ten.push(id + '/info.json');
+  const r = await fetch(SUPABASE_URL + '/storage/v1/object/' + KHO_DG, { method: 'DELETE', headers: adminHeaders(env), body: JSON.stringify({ prefixes: ten }) });
+  return r.ok ? { ok: true, da_xoa: ten.length } : { ok: false, reason: 'khong_xoa_duoc', chi_tiet: locLoi(await r.text()) };
 }
 
 /* ---------- tiện ích ---------- */
