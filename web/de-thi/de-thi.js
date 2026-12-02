@@ -1,3 +1,34 @@
+/* Màn hình hẹp (điện thoại): hình vẽ không bị thu tới mức chữ không đọc được — giữ tối thiểu ~70% cỡ gốc
+   (chữ hoá học ≈ 10px) và cho vuốt ngang; bảng rộng hơn tờ đề cũng vuốt ngang được. */
+(function () {
+  var p = document.querySelector('.paper');
+  if (!p) return;
+  var TOI_THIEU = 0.7;
+  var mq = window.matchMedia('(max-width:700px)');
+  var ds = [];
+  p.querySelectorAll('.canvas, table:not(.plain)').forEach(function (e) {
+    if (e.parentElement.closest('.paper table, .paper .cuon')) return;   /* bảng lồng trong bảng: để bảng ngoài lo */
+    var w = document.createElement('div');
+    w.className = 'cuon';
+    e.parentNode.insertBefore(w, e);
+    w.appendChild(e);
+    ds.push(w);
+  });
+  function xep() {
+    var hep = mq.matches;
+    p.querySelectorAll('.canvas').forEach(function (c) {
+      var mw = parseFloat(c.style.maxWidth) || 0;
+      c.style.minWidth = hep && mw ? Math.round(mw * TOI_THIEU) + 'px' : '';
+    });
+    ds.forEach(function (w) { w.classList.toggle('tran', w.scrollWidth > w.clientWidth + 2); });
+  }
+  xep();
+  window.addEventListener('resize', xep);
+  if (mq.addEventListener) mq.addEventListener('change', xep);
+  window.addEventListener('beforeprint', function () { ds.forEach(function (w) { w.classList.remove('tran'); }); p.querySelectorAll('.canvas').forEach(function (c) { c.style.minWidth = ''; }); });
+  window.addEventListener('afterprint', xep);
+})();
+
 /* Ngân hàng đề thi — nút "Ảnh gốc": mở ảnh chụp đề gốc trong khung xem (nhiều trang, phóng to, phím ← → Esc). */
 (function () {
   var nut = document.querySelector('.goc-btn');
