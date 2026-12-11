@@ -10,6 +10,53 @@ Cách đọc: mục mới nhất ở trên. Mỗi mục: làm gì, m đã phải
 
 ---
 
+## 2026-12-11 — Bỏ luật IP khỏi vé video Stream (SV báo "401 unauthorized blocked by rule on 'any'")
+
+**Báo lỗi:** SV (email hus.edu.vn, laptop) mở video "Phản ứng cộng AN" thấy `401 unauthorized blocked by rule on 'any'`.
+**Nguyên nhân:** `kyTokenStream` ký vé với `accessRules = [ip.src allow <IP Worker thấy>/32 hoặc /64, any block]`; video thì tải thẳng từ máy SV tới Stream.
+IPv4/IPv6 lệch giữa hai chặng, hoặc mạng trường nhiều IP ra ngoài → không khớp luật allow → rơi vào `any block`. Chưa soi được máy SV đó (cách kiểm: so dòng `ip=` của
+`giangduonghoahoc.com/cdn-cgi/trace` với `cloudflarestream.com/cdn-cgi/trace`).
+**Sửa (user chọn bỏ):** `worker.js` — bỏ `accessRules`, bỏ `luatIp`, `kyTokenStream(khoa, uid, ttl)`. Vé vẫn: hết hạn ≤ 4 h và đúng phần quỹ xem còn lại, chỉ app (`LopHocApp/`) xin được,
+`allowedOrigins` chỉ tên miền của m, dấu chìm tên SV. Mất: ai lấy được địa chỉ phát (nằm trong app, không DevTools) thì dùng được ở máy khác trong thời gian vé sống.
+`npx wrangler@4 deploy --dry-run` build được; sửa HUONG_DAN_VIDEO.md dòng "Token gắn IP". Phát bằng git push → Workers Builds (1–3 phút). Kiểm sau push: SV mở lại video; `/api/trang-thai`.
+
+## 2026-11-09 (muộn) — Nhét 17 ảnh đề gốc vào tài liệu "Giải chi tiết đề thi"
+
+**User hỏi** có nhét ảnh đề thi vào được không; chọn cách **nhúng thẳng vào nội dung** (được bảo vệ như lời giải), không để ở `web/` công khai.
+Ảnh nguồn nằm ở `Desktop/Hóa kĩ thuật/…/anh-de-goc` (17 ảnh, 3,1 MB; đánh số 01…08 đúng thứ tự "[image: …]" trong tệp xuất → ghép theo thứ tự, script kiểm đúng 17).
+`dung_de_cuong.js … giai-de <thư mục ảnh>` nén bằng sharp (rộng 1000 px, JPEG q62 → 1,2 MB) rồi nhúng data URI (`<figure class="dg">`, không lazy-load vì ảnh nằm sẵn trong trang).
+Tài liệu thành 1,7 MB nên `tao_sql_de_cuong.js` cắt theo ranh giới `<h2>` thành 3 tệp: `them_de_cuong_2_giai_de_phan1.sql` (tạo/ghi đè) rồi `phan2`, `phan3` (nối thêm, có dấu
+`<!--dcpN-->` nên chạy lại không nối trùng). Chạy lại phần 1 thì phải chạy lại phần 2, 3. Đã soát trong khung đọc giống trang học: 17/17 ảnh nạp được, chữ đề đọc rõ, 103 công thức, không tràn ngang.
+**m phải làm:** chạy lần lượt phan1 → phan2 → phan3 (tệp `them_de_cuong_2_giai_de.sql` cũ đã xoá; tệp 1 đề cương không đổi).
+Lưu ý: thư mục ảnh nằm lồng trong `Hóa kĩ thuật/your_facebook_activity/…` (gói tải từ Facebook) — chỉ đọc thư mục con anh-de-goc, không đụng gì khác.
+
+## 2026-11-09 (sau) — Đề cương Hóa kĩ thuật: nội dung nằm THẲNG trong web, bỏ link Claude (chờ m chạy 2 SQL)
+
+**User:** "k phải cho HS xem link artifact" — muốn nội dung đề cương hiện ngay trong giao diện web. (Mục bên dưới, dùng link Claude, bị thay thế; `them_de_cuong_hoa_ky_thuat.sql` đã xoá.)
+
+**Làm:** user xuất 2 tab của tài liệu Claude Docs ra Markdown (Tải về) → chép vào `de-cuong/de-cuong.md`, `giai-chi-tiet-de-thi.md`.
+`de-cuong/dung_de_cuong.js` (cần katex + marked: `NODE_PATH=<nơi cài> node …`) đổi sang HTML bản đọc web mở đầu `<!--sbt-sheet-->`
+(trang học vẽ trong iframe srcdoc + sheet.css + dấu chìm, chỉ người đã đăng nhập, đúng lớp và đã bật xuất bản mới đọc được; nội dung nằm trong
+`material_contents.body` nên RLS chặn, KHÔNG nằm ở `web/` công khai). Công thức ```latex → KaTeX `output:'mathml'` bỏ `<annotation>` (MathML gốc của
+trình duyệt, khỏi nạp phông). `de-cuong/tao_sql_de_cuong.js` sinh `them_de_cuong_1_de_cuong.sql` (51 KB) và `them_de_cuong_2_giai_de.sql` (107 KB): tìm đúng 1 khoá
+kĩ/kỹ thuật, tạo buổi nháp "Đề cương ôn tập" nếu chưa có, xoá 2 link Claude cũ, ghi tài liệu loại `text` theo tên (chạy lại thì ghi đè).
+Đã xem thử trong khung iframe đúng mẫu của trang học: 44 + 103 công thức, 0 lỗi KaTeX, bảng cuộn ngang, không tràn.
+**Mất so với bản Claude:** 10 ảnh đề gốc (tệp xuất không mang ảnh; ảnh nằm trong thư mục "Hóa kĩ thuật/anh-de-goc" của user), hộp ngày/người viết, ô tick checklist thành ☐ chỉ đọc.
+**m phải làm:** SQL Editor chạy tệp 1 rồi tệp 2 (xoá hết chữ cũ mỗi lần) → mở buổi nháp trong Quản trị xem → bật xuất bản.
+
+## 2026-11-09 — Mục "Đề cương ôn tập" cho khoá Hóa kĩ thuật (chờ m chạy SQL)
+
+**User:** đưa link tài liệu Claude Docs "Đề cương ôn tập Hóa kĩ thuật (CHE1091)" (https://claude.ai/artifact/1MPUxzCw81SpHFD9qnDAHa, tab thứ hai
+"Giải chi tiết đề thi" = `#ed231492-ce2f`) và bảo đẩy lên khoá Hóa kĩ thuật trên web.
+
+**Làm:** t không ghi được Supabase (không có khoá, không nhận service_role) → viết `them_de_cuong_hoa_ky_thuat.sql`: tìm đúng 1 khoá có tên
+"kĩ/kỹ thuật" (không đúng 1 thì raise kèm danh sách khoá), tạo buổi **nháp** "Đề cương ôn tập" (published=false) + 2 tài liệu loại `link`
+(`materials` + `material_contents.url`): tài liệu đầy đủ và tab giải chi tiết. Chạy lại không tạo trùng.
+**m phải làm:** (1) SQL Editor → dán tệp → Run; (2) mở tài liệu trên claude.ai → Share cho sinh viên xem (đang riêng tư — link chết với SV nếu quên);
+(3) Quản trị → khoá Hóa kĩ thuật → buổi "Đề cương ôn tập" → bật xuất bản. Link Claude không nhúng được khung xem (X-Frame-Options) nên tài liệu mở tab mới;
+đừng bật "Chỉ cho xem trong trang" cho 2 link này.
+**Chưa commit/push** tệp SQL (không đổi gì ở `web/`).
+
 ## Trạng thái hiện tại (2026-09-11)
 
 Đang chạy trên web:

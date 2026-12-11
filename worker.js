@@ -4,7 +4,7 @@
    - /api/*: vài việc cần quyền quản trị Supabase mà trình duyệt KHÔNG được phép làm:
        POST /api/tao-tai-khoan     tạo tài khoản sinh viên + ghi danh vào lớp, trả mật khẩu tạm
        POST /api/cap-lai-mat-khau  đặt mật khẩu tạm mới cho một sinh viên
-       POST /api/stream/token      sinh viên xin link xem video (Cloudflare Stream, ký RS256, hết hạn, gắn IP)
+       POST /api/stream/token      sinh viên xin link xem video (Cloudflare Stream, ký RS256, hết hạn, KHÔNG gắn IP)
        POST /api/stream/danh-sach  giảng viên: danh sách video trên Stream
        POST /api/stream/chon       giảng viên: khoá link video (requireSignedURLs + allowedOrigins)
        POST /api/stream/tai-len    giảng viên: xin link tải video thẳng lên Stream (≤ 200 MB)
@@ -513,28 +513,16 @@ function b64url(buf) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function b64urlUtf8(obj) { return b64url(new TextEncoder().encode(JSON.stringify(obj))); }
-async function kyTokenStream(khoa, uid, ttl, ipRule) {
+async function kyTokenStream(khoa, uid, ttl) {
   const jwk = JSON.parse(atob(khoa.jwk));
   delete jwk.key_ops; delete jwk.use; jwk.alg = 'RS256';
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'RS256', kid: khoa.id };
   const payload = { sub: uid, kid: khoa.id, nbf: now - 60, exp: now + ttl };
-  if (ipRule) payload.accessRules = [{ type: 'ip.src', ip: [ipRule], action: 'allow' }, { type: 'any', action: 'block' }];
   const data = b64urlUtf8(header) + '.' + b64urlUtf8(payload);
   const sig = await crypto.subtle.sign({ name: 'RSASSA-PKCS1-v1_5' }, key, new TextEncoder().encode(data));
   return data + '.' + b64url(sig);
-}
-/* IPv4 → /32; IPv6 → /64 (cùng mạng thì đổi đuôi vẫn xem được) */
-function luatIp(ip) {
-  if (!ip) return '';
-  if (ip.indexOf(':') < 0) return ip + '/32';
-  let parts = ip.split('::');
-  let head = parts[0] ? parts[0].split(':') : [];
-  let tail = parts[1] ? parts[1].split(':') : [];
-  while (head.length + tail.length < 8) head.push('0');
-  const full = head.concat(tail).slice(0, 8);
-  return full.slice(0, 4).join(':') + '::/64';
 }
 /* Ai đang xem? Bất kỳ tài khoản còn active; staff = giảng viên/quản trị. */
 async function nguoiDung(request, env) {
@@ -608,7 +596,9 @@ async function streamToken(body, request, env) {
   const khoa = await layKhoaKy(env);
   /* Vé chỉ sống đúng phần quỹ còn lại (thêm 10 phút dư), tối đa 4 giờ. */
   const song = conLai > 0 ? Math.min(4 * 3600, conLai + 600) : 4 * 3600;
-  const token = await kyTokenStream(khoa, uid, song, luatIp(request.headers.get('CF-Connecting-IP') || ''));
+  /* KHÔNG gắn vé với IP (bỏ 2026-12-11): vé ký theo IP thấy ở Worker nhưng video tải thẳng từ máy sinh viên tới Stream;
+     IPv4/IPv6 lệch nhau hoặc mạng trường có nhiều IP ra ngoài thì Stream báo "401 blocked by rule on 'any'". */
+  const token = await kyTokenStream(khoa, uid, song);
   return json({ ok: true, token: token, host: host, embed: 'https://' + host + '/' + token + '/iframe',
     duration: v.duration, gioi_han: quy || undefined, con_lai: quy ? conLai : undefined }, 200, request);
 }

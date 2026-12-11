@@ -156,7 +156,7 @@ Quản trị → tab **Theo dõi**: mỗi buổi liệt kê từng tài liệu k
 | "Cloudflare Stream: Authentication error (mã 10000)" | Token sai quyền hoặc dán thiếu | Tạo token mới đúng **Account · Stream · Edit**, làm lại A4 |
 | "Chưa lưu được cấu hình… schema_v14" | Chưa chạy SQL | Làm A5 |
 | Video "đang xử lý" quá 30 phút | Tệp lỗi hoặc định dạng lạ | Vào Stream → Videos xem trạng thái; xuất lại .mp4 (H.264) rồi tải lại |
-| Sinh viên đổi mạng (Wi-Fi → 4G) giữa chừng bị dừng | Token gắn IP cũ | Đóng video, mở lại là có token mới |
+| Video báo `401 unauthorized blocked by rule on 'any'` | (đã sửa 11/12/2026) trước đây vé gắn IP, lệch IPv4/IPv6 hoặc mạng trường nhiều IP thì bị chặn; nay vé KHÔNG gắn IP | Nếu còn gặp: kiểm `/api/trang-thai` và việc đã bấm Khoá lại video chưa |
 | Danh sách video trống dù đã tải | Token chỉ có quyền Read, hoặc tải nhầm tài khoản | Kiểm A3 bước Permissions |
 | "Chưa tải được bộ tải tệp lớn" | Mạng chặn cdn.jsdelivr.net | Dùng cách B2 |
 | Đang tải tệp lớn thì mất điện / đóng nhầm | Tiến trình dừng | Mở lại hộp Thêm video, chọn **đúng tệp đó**, nó chạy tiếp chỗ dở |
